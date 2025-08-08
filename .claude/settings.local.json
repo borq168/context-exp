@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir:*)",
+      "Bash(cp:*)",
+      "Bash(rm:*)",
+      "Bash(mv:*)",
+      "Bash(chmod:*)",
+      "Bash(tree:*)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs",
+      "Bash(uv pip install:*)",
+      "Bash(uv venv:*)",
+      "Bash(uv run:*)",
+      "Bash(find:*)",
+      "Bash(pip search:*)",
+      "Bash(uv add:*)",
+      "WebFetch(domain:pypi.org)",
+      "WebFetch(domain:registry.npmjs.org)",
+      "Bash(python3:*)",
+      "Bash(source:*)",
+      "Bash(npm install)",
+      "Bash(python:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm install:*)",
+      "Bash(true)",
+      "Bash(ls:*)",
+      "Bash(docker:*)",
+      "Bash(curl:*)",
+      "Bash(npm run dev:*)",
+      "Bash(PYTHONPATH=/Users/sen/Projects/0_Work/shenji/context-exp/backend python app/main.py)",
+      "Bash(top:*)",
+      "Bash(pkill:*)",
+      "Bash(kill:*)",
+      "Bash(pip3 install:*)",
+      "Bash(time curl:*)",
+      "mcp__ide__getDiagnostics"
+    ],
+    "deny": []
+  }
+}

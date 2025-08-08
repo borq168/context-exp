@@ -1,0 +1,111 @@
+.dashboard {
+  .stats-cards {
+    .ant-card {
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+  }
+
+  .quick-actions-card {
+    .quick-action-item {
+      height: 100px;
+      border-width: 2px;
+      cursor: pointer;
+      transition: all 0.3s;
+      
+      .ant-card-body {
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        height: 100%;
+      }
+      
+      .action-icon {
+        font-size: 24px;
+        margin-right: 12px;
+      }
+      
+      .action-content {
+        flex: 1;
+        
+        h4 {
+          margin: 0 0 4px 0;
+          font-size: 14px;
+          font-weight: 500;
+        }
+        
+        p {
+          margin: 0;
+          font-size: 12px;
+          color: #999;
+          line-height: 1.4;
+        }
+      }
+      
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      }
+    }
+  }
+  
+  .activity-description {
+    font-size: 14px;
+    color: #333;
+    margin-bottom: 4px;
+  }
+  
+  .activity-time {
+    font-size: 12px;
+    color: #999;
+  }
+  
+  .status-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 0;
+    
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      
+      &.status-good {
+        background-color: #52c41a;
+      }
+      
+      &.status-warning {
+        background-color: #faad14;
+      }
+      
+      &.status-error {
+        background-color: #ff4d4f;
+      }
+    }
+    
+    .status-text {
+      margin-left: auto;
+      font-size: 12px;
+      color: #52c41a;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboard {
+    .quick-actions-card {
+      .quick-action-item {
+        .action-content {
+          h4 {
+            font-size: 13px;
+          }
+          
+          p {
+            font-size: 11px;
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+export { default as FileCollectionDetail } from './index.tsx';

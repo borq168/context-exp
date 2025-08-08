@@ -1,0 +1,35 @@
+# Core Web Framework
+fastapi==0.115.6
+uvicorn==0.32.1
+python-multipart==0.0.12
+
+# Database
+sqlalchemy==2.0.42
+alembic==1.14.0
+
+# AI/ML Core
+langchain==0.3.10
+langchain-core==0.3.22
+langchain-openai==0.2.9
+langgraph==0.2.51
+langgraph-checkpoint==2.0.8
+langchain-community==0.3.10
+openai==1.58.1
+pydantic==2.11.2
+
+# Vector Database
+pymilvus==2.4.8
+
+# Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Utilities
+python-dotenv==1.0.1
+aiofiles==24.1.0
+httpx==0.28.1
+loguru==0.7.2
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.24.0

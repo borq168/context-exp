@@ -1,0 +1,261 @@
+.file-manager {
+  height: 100%;
+  background: #f5f5f5;
+  
+  .file-manager-layout {
+    height: 100%;
+    background: transparent;
+    
+    .main-content {
+      padding: 16px;
+      padding-right: 8px;
+      background: transparent;
+      overflow: hidden;
+      
+      .file-manager-content {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        gap: 16px;
+        
+        .upload-zone-card {
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+          border: 1px solid #e8e8e8;
+          
+          .ant-card-body {
+            padding: 0;
+          }
+        }
+        
+        .toolbar-card {
+          border-radius: 8px;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+          border: 1px solid #e8e8e8;
+          
+          .toolbar-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            
+            .toolbar-left {
+              flex: 1;
+            }
+            
+            .toolbar-right {
+              .ant-segmented {
+                background: rgba(0, 0, 0, 0.04);
+                border-radius: 6px;
+                
+                .ant-segmented-item {
+                  border-radius: 4px;
+                }
+              }
+            }
+          }
+        }
+        
+        .file-list-card {
+          flex: 1;
+          border-radius: 8px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+          border: 1px solid #e8e8e8;
+          overflow: hidden;
+          
+          .ant-card-body {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+          }
+        }
+      }
+    }
+    
+    .side-panel-container {
+      padding: 16px;
+      padding-left: 8px;
+      background: transparent !important;
+      
+      .ant-layout-sider-children {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        border: 1px solid #e8e8e8;
+        overflow: hidden;
+      }
+      
+      .side-panel {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        
+        .panel-header {
+          padding: 16px;
+          border-bottom: 1px solid #f0f0f0;
+          
+          .ant-segmented {
+            background: rgba(0, 0, 0, 0.04);
+            border-radius: 8px;
+            
+            .ant-segmented-item {
+              border-radius: 6px;
+              font-weight: 500;
+            }
+          }
+        }
+        
+        .panel-content {
+          flex: 1;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+        }
+      }
+    }
+  }
+}
+
+// 批量操作工具栏
+.batch-operation-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border: 1px solid #e8e8e8;
+  padding: 12px 20px;
+  z-index: 1000;
+  backdrop-filter: blur(8px);
+  
+  .batch-info {
+    color: #1890ff;
+    font-weight: 500;
+    margin-right: 16px;
+  }
+  
+  .batch-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    
+    .ant-btn {
+      border-radius: 6px;
+      font-weight: 500;
+      
+      &.ant-btn-primary {
+        background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+        border: none;
+        box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+      }
+    }
+  }
+}
+
+// 响应式设计
+@media (max-width: 1200px) {
+  .file-manager {
+    .file-manager-layout {
+      .side-panel-container {
+        width: 320px !important;
+        min-width: 320px !important;
+      }
+    }
+  }
+}
+
+@media (max-width: 992px) {
+  .file-manager {
+    .file-manager-layout {
+      .main-content {
+        padding: 12px;
+        padding-right: 6px;
+        
+        .file-manager-content {
+          gap: 12px;
+        }
+      }
+      
+      .side-panel-container {
+        width: 280px !important;
+        min-width: 280px !important;
+        padding: 12px;
+        padding-left: 6px;
+      }
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .file-manager {
+    .file-manager-layout {
+      flex-direction: column;
+      
+      .main-content {
+        padding: 8px;
+        
+        .file-manager-content {
+          gap: 8px;
+          
+          .toolbar-card {
+            .toolbar-content {
+              flex-direction: column;
+              gap: 12px;
+              
+              .toolbar-left,
+              .toolbar-right {
+                width: 100%;
+              }
+            }
+          }
+        }
+      }
+      
+      .side-panel-container {
+        width: 100% !important;
+        min-width: auto !important;
+        max-height: 40vh;
+        padding: 8px;
+      }
+    }
+  }
+  
+  .batch-operation-bar {
+    left: 8px;
+    right: 8px;
+    transform: none;
+    bottom: 10px;
+  }
+}
+
+// 导入组件样式
+@import './components/components.less';
+
+// 暗色主题支持
+.dark {
+  .file-manager {
+    background: #141414;
+    
+    .upload-zone-card,
+    .toolbar-card,
+    .file-list-card {
+      background: #1f1f1f;
+      border-color: #303030;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    
+    .side-panel-container {
+      .ant-layout-sider-children {
+        background: #1f1f1f;
+        border-color: #303030;
+      }
+    }
+    
+    .batch-operation-bar {
+      background: #1f1f1f;
+      border-color: #303030;
+      color: rgba(255, 255, 255, 0.85);
+    }
+  }
+}

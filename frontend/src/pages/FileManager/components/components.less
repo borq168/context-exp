@@ -1,0 +1,792 @@
+// FileManager 组件样式文件
+
+// ========== CollectionPanel 样式 ==========
+.collection-panel {
+  // 全局拖拽激活状态
+  &.drag-active {
+    .droppable-area:not(.drag-over) {
+      border-color: #1890ff;
+      border-style: dashed;
+      background-color: rgba(24, 144, 255, 0.03);
+      
+      &:hover {
+        border-color: #40a9ff;
+        background-color: rgba(64, 169, 255, 0.05);
+        transform: scale(1.01);
+      }
+    }
+    
+    // 添加一个提示文字
+    .usage-hint {
+      background: linear-gradient(135deg, rgba(24, 144, 255, 0.1), rgba(82, 196, 26, 0.1));
+      border: 1px solid rgba(24, 144, 255, 0.2);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      animation: pulse-glow 2s ease-in-out infinite alternate;
+      
+      .ant-typography {
+        color: #1890ff !important;
+        font-weight: 500;
+      }
+    }
+  }
+  
+  @keyframes pulse-glow {
+    0% { box-shadow: 0 0 5px rgba(24, 144, 255, 0.3); }
+    100% { box-shadow: 0 0 15px rgba(24, 144, 255, 0.6); }
+  }
+}
+
+// ========== SmartUploadZone 样式 ==========
+.smart-upload-zone {
+  .upload-dragger-container {
+    position: relative;
+    
+    &.drag-active {
+      .smart-dragger {
+        border-color: #1890ff;
+        background-color: rgba(24, 144, 255, 0.02);
+      }
+    }
+    
+    .smart-dragger {
+      border: 2px dashed #d9d9d9;
+      border-radius: 12px;
+      background: #fafafa;
+      transition: all 0.3s ease;
+      
+      .upload-hint {
+        padding: 32px 20px;
+        text-align: center;
+        
+        .upload-icon {
+          font-size: 64px;
+          color: #1890ff;
+          margin-bottom: 16px;
+          display: block;
+        }
+        
+        .upload-text {
+          .primary-text {
+            font-size: 16px;
+            color: rgba(0, 0, 0, 0.85);
+            display: block;
+            margin-bottom: 8px;
+          }
+          
+          .secondary-text {
+            font-size: 14px;
+            color: rgba(0, 0, 0, 0.45);
+          }
+        }
+      }
+      
+      &:hover {
+        border-color: #40a9ff;
+        background-color: rgba(64, 169, 255, 0.02);
+      }
+    }
+    
+    .upload-quick-actions {
+      background: #fff;
+      border: 1px solid #e8e8e8;
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      
+      .target-selection {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+    }
+  }
+  
+  .upload-list {
+    margin-top: 16px;
+    background: #fff;
+    border: 1px solid #e8e8e8;
+    border-radius: 8px;
+    
+    .upload-list-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      background: #fafafa;
+    }
+    
+    .upload-list-items {
+      max-height: 240px;
+      overflow-y: auto;
+      
+      .upload-item {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f5f5f5;
+        
+        &:last-child {
+          border-bottom: none;
+        }
+        
+        &.error {
+          background-color: rgba(245, 34, 45, 0.02);
+        }
+        
+        .upload-item-content {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 8px;
+          
+          .file-info {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            min-width: 0;
+            
+            .file-details {
+              margin-left: 8px;
+              flex: 1;
+              min-width: 0;
+              
+              .file-name {
+                display: block;
+                font-size: 14px;
+                line-height: 1.4;
+              }
+              
+              .file-size {
+                font-size: 12px;
+              }
+            }
+          }
+          
+          .upload-status {
+            display: flex;
+            align-items: center;
+            
+            .status-done {
+              width: 20px;
+              height: 20px;
+              border-radius: 50%;
+              background: #52c41a;
+              color: #fff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 12px;
+              font-weight: bold;
+            }
+            
+            .status-error {
+              width: 20px;
+              height: 20px;
+              border-radius: 50%;
+              background: #ff4d4f;
+              color: #fff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 12px;
+              font-weight: bold;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ========== FileListView 样式 ==========
+.file-list-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  
+  .list-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    background: #fafafa;
+    
+    .select-all {
+      .ant-checkbox-wrapper {
+        .ant-checkbox + span {
+          font-size: 13px;
+        }
+      }
+    }
+  }
+  
+  .files-list {
+    flex: 1;
+    padding: 0;
+    
+    .file-list-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border-bottom: 1px solid #f5f5f5;
+      
+      &:hover {
+        background-color: rgba(24, 144, 255, 0.02);
+      }
+      
+      &.selected {
+        background-color: rgba(24, 144, 255, 0.06);
+        
+        .file-name {
+          color: #1890ff;
+        }
+      }
+      
+      .ant-list-item-meta {
+        .ant-list-item-meta-avatar {
+          .file-avatar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            
+            .file-icon {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            }
+          }
+        }
+        
+        .ant-list-item-meta-content {
+          .ant-list-item-meta-title {
+            .file-title {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              
+              .file-name {
+                flex: 1;
+                margin-right: 12px;
+                font-size: 14px;
+              }
+            }
+          }
+          
+          .ant-list-item-meta-description {
+            .file-meta {
+              font-size: 12px;
+              color: rgba(0, 0, 0, 0.45);
+            }
+          }
+        }
+      }
+      
+      .ant-list-item-action {
+        margin-left: 16px;
+        
+        li {
+          padding: 0 4px;
+        }
+      }
+    }
+  }
+}
+
+// ========== FileGridView 样式 ==========
+.file-grid-view {
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+  
+  .file-grid {
+    .file-card {
+      height: 240px;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      position: relative;
+      
+      &:hover {
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+        transform: translateY(-2px);
+      }
+      
+      &.selected {
+        border: 2px solid #1890ff;
+        box-shadow: 0 4px 16px rgba(24, 144, 255, 0.2);
+      }
+      
+      .card-checkbox {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 2;
+        background: rgba(255, 255, 255, 0.9);
+        border-radius: 4px;
+        padding: 2px;
+      }
+      
+      .file-thumbnail {
+        height: 120px;
+        position: relative;
+        overflow: hidden;
+        
+        &.image-thumbnail {
+          .thumbnail-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            
+            &:hover {
+              opacity: 1;
+            }
+          }
+        }
+        
+        &.video-thumbnail {
+          .video-placeholder {
+            height: 100%;
+            background: #f5f5f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            
+            .play-icon {
+              position: absolute;
+              font-size: 32px;
+              color: rgba(0, 0, 0, 0.6);
+            }
+          }
+        }
+        
+        &.icon-thumbnail {
+          background: #fafafa;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          
+          .file-icon-large {
+            margin-bottom: 8px;
+          }
+          
+          .file-type-badge {
+            padding: 2px 8px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+          }
+        }
+      }
+      
+      .file-info {
+        padding: 12px;
+        height: 88px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        
+        .file-name {
+          font-size: 14px;
+          font-weight: 500;
+          line-height: 1.4;
+          margin-bottom: 8px;
+        }
+        
+        .file-meta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 4px;
+        }
+        
+        .file-date {
+          text-align: right;
+        }
+      }
+      
+      .ant-card-actions {
+        background: #fafafa;
+        border-top: 1px solid #f0f0f0;
+        
+        li {
+          margin: 8px 0;
+          
+          .ant-btn {
+            border: none;
+            box-shadow: none;
+          }
+        }
+      }
+    }
+  }
+  
+  .file-grid-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 200px;
+  }
+}
+
+// ========== QuickFilters 样式 ==========
+.quick-filters {
+  .type-filters {
+    .type-filter-btn {
+      border-radius: 6px;
+      font-weight: 500;
+      
+      &.active {
+        background: #1890ff;
+        border-color: #1890ff;
+        color: #fff;
+      }
+    }
+  }
+}
+
+// ========== BatchOperationBar 样式 ==========
+.batch-operation-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border: 1px solid #e8e8e8;
+  padding: 12px 20px;
+  z-index: 1000;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  
+  .batch-info {
+    color: #1890ff;
+    font-weight: 500;
+  }
+  
+  .batch-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    
+    .ant-btn {
+      border-radius: 6px;
+      font-weight: 500;
+      
+      &.ant-btn-primary {
+        background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+        border: none;
+        box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+      }
+    }
+  }
+}
+
+// ========== CollectionPanel 样式 ==========
+.collection-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  
+  .panel-header-actions {
+    padding: 16px;
+    
+    .search-box {
+      margin-bottom: 12px;
+    }
+  }
+  
+  .usage-hint {
+    padding: 8px 12px;
+    background: rgba(24, 144, 255, 0.04);
+    border: 1px solid rgba(24, 144, 255, 0.1);
+    border-radius: 6px;
+    margin: 0 16px 16px 16px;
+    text-align: center;
+  }
+  
+  .collections-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 16px 16px;
+    
+    .collections-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      
+      .collection-card-wrapper {
+        .collection-card {
+          border-radius: 8px;
+          transition: all 0.3s ease;
+          
+          &:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          }
+          
+          .collection-info {
+            .collection-header {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              margin-bottom: 8px;
+              
+              .collection-icon {
+                color: #faad14;
+                font-size: 16px;
+              }
+              
+              .collection-name {
+                font-size: 14px;
+                flex: 1;
+              }
+            }
+            
+            .collection-stats {
+              margin-bottom: 8px;
+            }
+            
+            .collection-desc {
+              font-size: 12px;
+              line-height: 1.3;
+              max-height: 2.6em;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              display: -webkit-box;
+              -webkit-line-clamp: 2;
+              -webkit-box-orient: vertical;
+            }
+          }
+          
+          .ant-card-actions {
+            li {
+              margin: 4px 0;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ========== FileDetailsPanel 样式 ==========
+.file-details-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px;
+  }
+  
+  .panel-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 16px 16px;
+    
+    .file-preview-section {
+      margin-bottom: 16px;
+      
+      .image-preview {
+        text-align: center;
+        padding: 16px;
+        background: #fafafa;
+        border-radius: 8px;
+      }
+      
+      .file-icon-preview {
+        .file-type-card {
+          background: #fafafa;
+          border: none;
+          border-radius: 8px;
+        }
+      }
+    }
+    
+    .file-basic-info {
+      margin-bottom: 16px;
+      
+      .ant-typography {
+        margin-bottom: 8px;
+      }
+    }
+    
+    .file-descriptions {
+      margin-bottom: 16px;
+      
+      .ant-descriptions-item {
+        padding-bottom: 8px;
+      }
+    }
+    
+    .processing-info {
+      margin-bottom: 16px;
+      background: rgba(24, 144, 255, 0.02);
+      border: 1px solid rgba(24, 144, 255, 0.1);
+    }
+    
+    .file-actions {
+      margin-bottom: 16px;
+    }
+    
+    .extra-info {
+      .stats-card {
+        .ant-card-head {
+          padding: 12px 16px;
+          min-height: auto;
+          
+          .ant-card-head-title {
+            font-size: 14px;
+            font-weight: 500;
+          }
+        }
+        
+        .ant-card-body {
+          padding: 12px 16px;
+        }
+        
+        .stat-item {
+          display: flex;
+          justify-content: space-between;
+          line-height: 1.8;
+          
+          &:not(:last-child) {
+            border-bottom: 1px solid #f5f5f5;
+            padding-bottom: 4px;
+            margin-bottom: 4px;
+          }
+        }
+      }
+    }
+  }
+  
+  .file-details-empty {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+// ========== 响应式设计 ==========
+@media (max-width: 768px) {
+  .batch-operation-bar {
+    left: 8px;
+    right: 8px;
+    transform: none;
+    bottom: 10px;
+    flex-direction: column;
+    gap: 8px;
+    
+    .batch-info {
+      order: 1;
+    }
+    
+    .batch-actions {
+      order: 2;
+      width: 100%;
+      justify-content: center;
+    }
+  }
+  
+  .file-grid-view {
+    padding: 8px;
+    
+    .file-grid {
+      .file-card {
+        height: 200px;
+        
+        .file-thumbnail {
+          height: 100px;
+        }
+        
+        .file-info {
+          height: 68px;
+          padding: 8px;
+        }
+      }
+    }
+  }
+  
+  .smart-upload-zone {
+    .upload-dragger-container {
+      .smart-dragger {
+        .upload-hint {
+          padding: 24px 16px;
+          
+          .upload-icon {
+            font-size: 48px;
+          }
+          
+          .upload-text {
+            .primary-text {
+              font-size: 14px;
+            }
+            
+            .secondary-text {
+              font-size: 12px;
+            }
+          }
+        }
+      }
+      
+      .upload-quick-actions {
+        padding: 8px 16px;
+        flex-direction: column;
+        gap: 8px;
+        
+        .target-selection {
+          width: 100%;
+          justify-content: center;
+        }
+      }
+    }
+  }
+}
+
+// ========== 暗色主题支持 ==========
+.dark {
+  .smart-upload-zone,
+  .file-list-view,
+  .file-grid-view,
+  .collection-panel,
+  .file-details-panel {
+    background: #1f1f1f;
+    color: rgba(255, 255, 255, 0.85);
+    
+    .ant-card {
+      background: #262626;
+      border-color: #434343;
+      
+      .ant-card-head {
+        background: #1f1f1f;
+        border-color: #434343;
+      }
+      
+      .ant-card-actions {
+        background: #1f1f1f;
+        border-color: #434343;
+      }
+    }
+    
+    .batch-operation-bar {
+      background: #262626;
+      border-color: #434343;
+    }
+  }
+}

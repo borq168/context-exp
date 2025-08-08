@@ -1,0 +1,108 @@
+.main-layout {
+  height: 100vh;
+  
+  .layout-sider {
+    .layout-logo {
+      height: 64px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      
+      h1 {
+        color: white;
+        margin: 0;
+        font-size: 16px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+    }
+  }
+  
+  .layout-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    
+    .header-left {
+      display: flex;
+      align-items: center;
+      
+      .header-title {
+        h2 {
+          margin: 0;
+          font-size: 18px;
+          font-weight: 500;
+          color: #1f2937;
+        }
+      }
+    }
+    
+    .header-right {
+      padding-right: 24px;
+      
+      .user-info {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        padding: 8px 12px;
+        border-radius: 6px;
+        transition: background-color 0.2s;
+        
+        &:hover {
+          background-color: #f5f5f5;
+        }
+        
+        .username {
+          font-size: 14px;
+          color: #4b5563;
+        }
+      }
+    }
+  }
+  
+  .layout-breadcrumb {
+    padding: 8px 24px;
+    background: #fafafa;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  
+  .layout-content {
+    overflow-y: auto;
+  }
+}
+
+// 响应式设计
+@media (max-width: 768px) {
+  .main-layout {
+    .layout-header {
+      .header-left {
+        .header-title {
+          display: none;
+        }
+      }
+      
+      .header-right {
+        padding-right: 16px;
+        
+        .user-info {
+          .username {
+            display: none;
+          }
+        }
+      }
+    }
+    
+    .layout-breadcrumb {
+      padding: 8px 16px;
+    }
+    
+    .layout-content {
+      margin: 8px;
+      padding: 16px;
+    }
+  }
+}

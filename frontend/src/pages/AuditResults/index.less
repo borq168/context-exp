@@ -1,0 +1,60 @@
+.audit-results {
+  .filter-form {
+    .filter-item {
+      margin-bottom: 20px;
+      
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 500;
+        color: #333;
+      }
+    }
+  }
+  
+  .result-detail {
+    .extracted-data {
+      background: #fafafa;
+      padding: 16px;
+      border-radius: 6px;
+      border: 1px solid #f0f0f0;
+      max-height: 400px;
+      overflow-y: auto;
+      
+      .ant-descriptions {
+        .ant-descriptions-item-label {
+          font-weight: 500;
+          color: #666;
+          background: #f5f5f5;
+        }
+        
+        .ant-descriptions-item-content {
+          white-space: pre-wrap;
+          word-break: break-all;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .audit-results {
+    .ant-table-wrapper {
+      .ant-table {
+        font-size: 12px;
+        
+        .ant-table-thead {
+          .ant-table-cell {
+            padding: 8px 4px;
+          }
+        }
+        
+        .ant-table-tbody {
+          .ant-table-cell {
+            padding: 8px 4px;
+          }
+        }
+      }
+    }
+  }
+}

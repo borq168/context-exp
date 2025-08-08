@@ -1,0 +1,21 @@
+# Core web framework
+fastapi==0.115.6
+uvicorn==0.32.1
+python-multipart==0.0.12
+
+# Database
+sqlalchemy==2.0.42
+
+# Utilities
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-dotenv==1.0.1
+aiofiles==24.1.0
+
+# Logging
+loguru==0.7.2
+
+# Core dependencies for pydantic
+pydantic==2.11.2
+pydantic-settings==2.10.1
+pydantic[email]==2.11.2
