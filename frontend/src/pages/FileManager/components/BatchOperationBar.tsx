@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Space, 
   Button, 
@@ -8,7 +8,8 @@ import {
   message, 
   Popconfirm,
   Tooltip,
-  Tag
+  Tag,
+  Progress,
 } from 'antd';
 import {
   FolderAddOutlined,
@@ -17,10 +18,13 @@ import {
   TagOutlined,
   CloseOutlined,
   ExportOutlined,
-  CopyOutlined
+  CopyOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons';
 import type { FileCollection } from '@/types';
-import { fileApi, fileCollectionApi } from '@/services/api';
+import { fileApi, fileCollectionApi, auditApi, auditConfigApi } from '@/services/api';
+import type { AuditConfig } from '@/types';
+import { useNavigate } from 'react-router-dom';
 
 const { Text } = Typography;
 
@@ -37,9 +41,30 @@ export const BatchOperationBar: React.FC<BatchOperationBarProps> = ({
   collections,
   onSync,
 }) => {
+  const navigate = useNavigate();
   const [addToCollectionVisible, setAddToCollectionVisible] = useState(false);
   const [targetCollectionId, setTargetCollectionId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // 审计：选择配置并启动
+  const [startAuditVisible, setStartAuditVisible] = useState(false);
+  const [auditConfigs, setAuditConfigs] = useState<AuditConfig[]>([]);
+  const [selectedConfigId, setSelectedConfigId] = useState<number | null>(null);
+  const [startingAudit, setStartingAudit] = useState(false);
+
+  // 审计：任务状态
+  const [taskStatusVisible, setTaskStatusVisible] = useState(false);
+  const [currentTaskId, setCurrentTaskId] = useState<number | null>(null);
+  const [taskStatus, setTaskStatus] = useState<{ status: string; progress: number; errorMessage?: string; startedAt?: string; completedAt?: string } | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) {
+        window.clearInterval(pollTimerRef.current);
+      }
+    };
+  }, []);
 
   // 批量添加到文件集
   const handleAddToCollection = async () => {
@@ -117,6 +142,88 @@ export const BatchOperationBar: React.FC<BatchOperationBarProps> = ({
     message.success('文件信息已复制到剪贴板');
   };
 
+  // 开始审计（选择配置）
+  const openStartAudit = async () => {
+    try {
+      const res = await auditConfigApi.getConfigs({ page: 1, pageSize: 100 });
+      setAuditConfigs(res.data.items || []);
+      setSelectedConfigId(null);
+      setStartAuditVisible(true);
+    } catch (e) {
+      message.error('加载审计配置失败');
+    }
+  };
+
+  const handleConfirmStartAudit = async () => {
+    if (!selectedConfigId) {
+      message.warning('请选择审计配置');
+      return;
+    }
+    setStartingAudit(true);
+    try {
+      const res = await auditApi.startAudit({ fileIds: selectedFiles, configId: selectedConfigId, executeNow: true });
+      const taskId = Number(res.data.taskId);
+      setCurrentTaskId(taskId);
+      setTaskStatusVisible(true);
+      // 启动轮询
+      startPollingTask(taskId);
+      setStartAuditVisible(false);
+      message.success('审计已开始');
+    } catch (e) {
+      message.error('启动审计失败');
+    } finally {
+      setStartingAudit(false);
+    }
+  };
+
+  const startPollingTask = (taskId: number) => {
+    if (pollTimerRef.current) {
+      window.clearInterval(pollTimerRef.current);
+    }
+    const poll = async () => {
+      try {
+        const res = await auditApi.getTaskStatus(taskId);
+        const data = res.data;
+        setTaskStatus({
+          status: data.status,
+          progress: data.progress,
+          errorMessage: data.errorMessage,
+          startedAt: data.startedAt,
+          completedAt: data.completedAt,
+        });
+        if (['completed', 'failed', 'cancelled'].includes(data.status)) {
+          if (pollTimerRef.current) {
+            window.clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
+          }
+        }
+      } catch (e) {
+        // 停止轮询，提示错误
+        if (pollTimerRef.current) {
+          window.clearInterval(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+        message.error('查询任务状态失败');
+      }
+    };
+    // 立即查询一次
+    void poll();
+    // 每1.5秒轮询
+    pollTimerRef.current = window.setInterval(poll, 1500) as unknown as number;
+  };
+
+  const handleCancelRunningTask = async () => {
+    if (!currentTaskId) return;
+    try {
+      await auditApi.cancelTask(currentTaskId);
+      message.success('取消任务成功');
+      // 立即刷新一次状态
+      startPollingTask(currentTaskId);
+    } catch (e) {
+      message.error('取消任务失败');
+    }
+  };
+
   return (
     <>
       <div className="batch-operation-bar">
@@ -129,6 +236,18 @@ export const BatchOperationBar: React.FC<BatchOperationBarProps> = ({
 
         <div className="batch-actions">
           <Space size="small">
+            {/* 开始审计 */}
+            <Tooltip title="对选中文件启动审计">
+              <Button
+                type="primary"
+                icon={<PlayCircleOutlined />}
+                size="small"
+                onClick={openStartAudit}
+              >
+                开始审计
+              </Button>
+            </Tooltip>
+
             {/* 添加到文件集 */}
             <Tooltip title="添加到文件集">
               <Button
@@ -256,6 +375,94 @@ export const BatchOperationBar: React.FC<BatchOperationBarProps> = ({
           💡 文件可以同时存在于多个文件集中
         </div>
       </Modal>
+
+      {/* 开始审计 - 选择配置 */}
+      <Modal
+        title={
+          <Space>
+            <PlayCircleOutlined />
+            选择审计配置
+          </Space>
+        }
+        open={startAuditVisible}
+        onCancel={() => setStartAuditVisible(false)}
+        onOk={handleConfirmStartAudit}
+        okText="开始审计"
+        cancelText="取消"
+        confirmLoading={startingAudit}
+        width={520}
+      >
+        <div style={{ marginBottom: 12 }}>
+          <Text type="secondary">请选择用于分析的审计配置。</Text>
+        </div>
+        <Select
+          placeholder="选择审计配置"
+          style={{ width: '100%' }}
+          value={selectedConfigId as any}
+          onChange={(val) => setSelectedConfigId(Number(val))}
+          options={auditConfigs.map(cfg => ({ label: cfg.name, value: Number(cfg.id) }))}
+          showSearch
+          filterOption={(input, option) => (option?.label as string).toLowerCase().includes(input.toLowerCase())}
+        />
+        <div style={{ marginTop: 12, fontSize: 12, color: '#8c8c8c' }}>
+          💡 创建后将立即在后台执行，可在“结果查看”页查看产出。
+        </div>
+      </Modal>
+
+      {/* 任务状态 */}
+      <Modal
+        title={
+          <Space>
+            <InfoTitle />
+            审计任务状态
+          </Space>
+        }
+        open={taskStatusVisible}
+        onCancel={() => {
+          setTaskStatusVisible(false);
+          if (pollTimerRef.current) {
+            window.clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
+          }
+        }}
+        footer={
+          <Space>
+            <Button onClick={() => navigate('/audit/results')}>查看结果</Button>
+            {taskStatus?.status === 'running' && (
+              <Button danger onClick={handleCancelRunningTask}>取消任务</Button>
+            )}
+            <Button type="primary" onClick={() => setTaskStatusVisible(false)}>关闭</Button>
+          </Space>
+        }
+        width={520}
+      >
+        <div>
+          <div style={{ marginBottom: 8 }}>
+            <Text>任务 ID：{currentTaskId ?? '-'}</Text>
+          </div>
+          <div style={{ marginBottom: 8 }}>
+            <Space>
+              <Text strong>状态：</Text>
+              <Tag color={taskStatus?.status === 'completed' ? 'green' : taskStatus?.status === 'failed' ? 'red' : 'blue'}>
+                {taskStatus?.status || 'pending'}
+              </Tag>
+            </Space>
+          </div>
+          <div style={{ marginBottom: 8 }}>
+            <Progress percent={Math.round(taskStatus?.progress || 0)} status={taskStatus?.status === 'failed' ? 'exception' : undefined} />
+          </div>
+          {taskStatus?.errorMessage && (
+            <div style={{ color: '#ff4d4f' }}>错误：{taskStatus.errorMessage}</div>
+          )}
+        </div>
+      </Modal>
     </>
   );
 };
+
+// 简单的 Info 图标标题组件，避免重复引入
+const InfoTitle: React.FC = () => (
+  <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+    <span style={{ width: 6, height: 6, borderRadius: 3, background: '#1890ff', marginRight: 8 }} />
+  </span>
+);

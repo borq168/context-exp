@@ -44,6 +44,7 @@ interface FileGridViewProps {
   onFileSelect: (fileId: number, selected: boolean, event?: React.MouseEvent) => void;
   onFileDetails: (file: FileInfo) => void;
   onSync: () => void;
+  onContextMenu?: (file: FileInfo, event: React.MouseEvent) => void;
 }
 
 export const FileGridView: React.FC<FileGridViewProps> = ({
@@ -53,6 +54,7 @@ export const FileGridView: React.FC<FileGridViewProps> = ({
   onFileSelect,
   onFileDetails,
   onSync,
+  onContextMenu,
 }) => {
   const [imagePreviewVisible, setImagePreviewVisible] = useState(false);
   const [previewImage, setPreviewImage] = useState('');
@@ -292,7 +294,14 @@ export const FileGridView: React.FC<FileGridViewProps> = ({
           const typeInfo = getFileTypeInfo(file.original_name, file.mime_type);
           
           return (
-            <Col key={file.id} xs={12} sm={8} md={6} lg={4} xl={4} xxl={3}>
+            <Col key={file.id} xs={12} sm={8} md={6} lg={4} xl={4} xxl={3}
+              onContextMenu={(e) => {
+                if (onContextMenu) {
+                  e.preventDefault();
+                  onContextMenu(file, e);
+                }
+              }}
+            >
               <Card
                 className={`file-card ${selected ? 'selected' : ''}`}
                 hoverable

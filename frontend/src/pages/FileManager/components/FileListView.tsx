@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { 
   List, 
   Typography, 
@@ -40,6 +40,7 @@ interface FileListViewProps {
   onFileSelect: (fileId: number, selected: boolean, event?: React.MouseEvent) => void;
   onFileDetails: (file: FileInfo) => void;
   onSync: () => void;
+  onContextMenu?: (file: FileInfo, event: React.MouseEvent) => void;
 }
 
 export const FileListView: React.FC<FileListViewProps> = ({
@@ -49,7 +50,9 @@ export const FileListView: React.FC<FileListViewProps> = ({
   onFileSelect,
   onFileDetails,
   onSync,
+  onContextMenu,
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   // 获取文件类型图标
   const getFileIcon = (fileName: string, mimeType: string) => {
     const ext = fileName.split('.').pop()?.toLowerCase();
@@ -201,39 +204,47 @@ export const FileListView: React.FC<FileListViewProps> = ({
 
   return (
     <div className="file-list-view">
-      {/* 列表头部 */}
-      {files.length > 0 && (
-        <div className="list-header">
-          <div className="select-all">
-            <Checkbox
-              indeterminate={indeterminate}
-              checked={checkAll}
-              onChange={(e) => handleSelectAll(e.target.checked)}
-            >
-              <Text type="secondary">
-                {selectedFiles.length > 0 
-                  ? `已选择 ${selectedFiles.length} / ${files.length} 个文件`
-                  : `共 ${files.length} 个文件`
-                }
-              </Text>
-            </Checkbox>
+      {/* 滚动容器包含头部与列表，便于吸顶生效 */}
+      <div className="files-scroll" ref={scrollContainerRef}>
+        {/* 列表头部 */}
+        {files.length > 0 && (
+          <div className="list-header">
+            <div className="select-all">
+              <Checkbox
+                indeterminate={indeterminate}
+                checked={checkAll}
+                onChange={(e) => handleSelectAll(e.target.checked)}
+              >
+                <Text type="secondary">
+                  {selectedFiles.length > 0 
+                    ? `已选择 ${selectedFiles.length} / ${files.length} 个文件`
+                    : `共 ${files.length} 个文件`
+                  }
+                </Text>
+              </Checkbox>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 文件列表 */}
-      <List
-        className="files-list"
-        loading={loading}
-        dataSource={files}
-        locale={{ emptyText: '暂无文件' }}
-        renderItem={(file) => {
+        {/* 文件列表 */}
+        <List
+          className="files-list"
+          loading={loading}
+          dataSource={files}
+          locale={{ emptyText: '暂无文件' }}
+          renderItem={(file) => {
           const selected = isSelected(file.id);
           
           return (
             <List.Item
               className={`file-list-item ${selected ? 'selected' : ''}`}
               draggable
+              onContextMenu={(e) => {
+                if (onContextMenu) {
+                  e.preventDefault();
+                  onContextMenu(file, e);
+                }
+              }}
               onDragStart={(e) => {
                 // 确定要拖拽的文件ID列表
                 let draggedFileIds: number[];
@@ -359,15 +370,22 @@ export const FileListView: React.FC<FileListViewProps> = ({
             </List.Item>
           );
         }}
-        pagination={{
-          showSizeChanger: true,
-          showQuickJumper: true,
-          showTotal: (total, range) => 
-            `${range[0]}-${range[1]} 共 ${total} 个文件`,
-          pageSizeOptions: ['10', '20', '50', '100'],
-          defaultPageSize: 20,
-        }}
-      />
+          pagination={{
+            showSizeChanger: true,
+            showQuickJumper: true,
+            showTotal: (total, range) => 
+              `${range[0]}-${range[1]} 共 ${total} 个文件`,
+            pageSizeOptions: ['10', '20', '50', '100'],
+            defaultPageSize: 20,
+            onChange: () => {
+              // 分页变化时滚动到顶部
+              if (scrollContainerRef.current) {
+                scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }
+          }}
+        />
+      </div>
     </div>
   );
 };

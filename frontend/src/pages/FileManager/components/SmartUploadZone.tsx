@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, forwardRef, useImperativeHandle } from 'react';
 import { 
   Upload, 
   Button, 
@@ -45,20 +45,25 @@ interface SmartUploadZoneProps {
   onCollectionsUpdate?: () => void;
 }
 
-export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
+export interface SmartUploadZoneRef {
+  enqueueFiles: (files: File[]) => void;
+}
+
+export const SmartUploadZone = forwardRef<SmartUploadZoneRef, SmartUploadZoneProps>(({ 
   customUpload,
   uploadFiles,
   onUploadChange,
   collections,
   onSync,
   onCollectionsUpdate,
-}) => {
+}, ref) => {
   const [targetCollection, setTargetCollection] = useState<number | null>(null);
   const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
   const [dragActive, setDragActive] = useState(false);
   const [createCollectionVisible, setCreateCollectionVisible] = useState(false);
   const [pendingUploadFiles, setPendingUploadFiles] = useState<File[]>([]);
   const [confirmUploadVisible, setConfirmUploadVisible] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [uploadSettings, setUploadSettings] = useState(() => {
     const saved = localStorage.getItem('uploadSettings');
     return saved ? JSON.parse(saved) : {
@@ -70,6 +75,16 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
   const [settingsVisible, setSettingsVisible] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [createCollectionForm] = Form.useForm();
+
+  // 对外暴露的入队方法（用于全局拖拽上传）
+  useImperativeHandle(ref, () => ({
+    enqueueFiles: (files: File[]) => {
+      if (!files || files.length === 0) return;
+      setPendingUploadFiles(prev => [...prev, ...files]);
+      setConfirmUploadVisible(true);
+      setCollapsed(false);
+    },
+  }), []);
 
   // 处理拖拽状态
   const handleDragEnter = useCallback((e: React.DragEvent) => {
@@ -122,6 +137,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       // 添加到待上传列表，显示确认对话框
       setPendingUploadFiles(prev => [...prev, file]);
       setConfirmUploadVisible(true);
+      setCollapsed(false);
       
       return false; // 阻止自动上传
     },
@@ -160,6 +176,7 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
     }
 
     setConfirmUploadVisible(false);
+    const totalToUpload = pendingUploadFiles.length;
 
     for (const file of pendingUploadFiles) {
       const uploadFile: UploadFile = {
@@ -218,7 +235,14 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       }
     }
 
+    // 全部上传流程结束后，清空上传队列与进度
+    onUploadChange([]);
+    setUploadProgress({});
     setPendingUploadFiles([]);
+    // 仅在多文件上传时显示聚合完成提示，避免与单文件的逐条提示重复
+    if (uploadSettings.notifyOnComplete && totalToUpload > 1) {
+      message.success(`本次 ${totalToUpload} 个文件上传完成，已清空上传队列`);
+    }
   };
 
   // 处理取消上传
@@ -373,90 +397,96 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
 
   return (
     <div className="smart-upload-zone">
-      {/* 主上传区域 */}
-      <div
-        className={`upload-dragger-container ${dragActive ? 'drag-active' : ''}`}
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-      >
-        <Dragger {...uploadProps} className="smart-dragger">
-          <div className="upload-hint">
-            <CloudUploadOutlined className="upload-icon" />
-            <div className="upload-text">
-              <Text strong className="primary-text">点击或拖拽文件到此区域上传</Text>
-              <Text type="secondary" className="secondary-text">
-                支持单个或批量上传，最大支持 100MB 文件
-              </Text>
-            </div>
-          </div>
-        </Dragger>
-        
-        {/* 快速操作栏 */}
-        <div className="upload-quick-actions">
-          <Space size="middle">
-            <div className="target-selection">
-              <Text type="secondary">上传到：</Text>
-              <Select
-                placeholder="选择文件集（可选）"
-                value={targetCollection}
-                onChange={setTargetCollection}
-                allowClear
-                style={{ width: 200 }}
-                size="small"
-                popupRender={(menu) => (
-                  <>
-                    {menu}
-                    <div style={{ padding: 8, borderTop: '1px solid #f0f0f0' }}>
-                      <Button
-                        type="text"
-                        icon={<PlusOutlined />}
-                        onClick={() => setCreateCollectionVisible(true)}
-                        size="small"
-                        block
-                      >
-                        创建新文件集
-                      </Button>
-                    </div>
-                  </>
-                )}
-              >
-                {collections.map(collection => (
-                  <Select.Option key={collection.id} value={collection.id}>
-                    <Space>
-                      <FolderAddOutlined />
-                      {collection.name}
-                      <Tag>{collection.file_count || 0}</Tag>
-                    </Space>
-                  </Select.Option>
-                ))}
-              </Select>
-            </div>
-            
-            <Button
-              type="primary"
-              icon={<CloudUploadOutlined />}
-              size="small"
-              onClick={handleQuickUpload}
-            >
-              选择文件
-            </Button>
-            
-            <Tooltip title="上传设置">
-              <Button
-                type="text"
-                icon={<SettingOutlined />}
-                size="small"
-                onClick={() => setSettingsVisible(true)}
-              />
-            </Tooltip>
-          </Space>
-        </div>
+      {/* 紧凑上传条 */}
+      <div className="compact-bar">
+        <Space size="middle">
+          <Button type="primary" icon={<CloudUploadOutlined />} size="small" onClick={handleQuickUpload}>
+            上传文件
+          </Button>
+          <Text type="secondary">或将文件拖拽到页面任意位置</Text>
+          <Button type="link" size="small" onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? '展开上传面板' : '收起上传面板'}
+          </Button>
+        </Space>
       </div>
+
+      {/* 主上传区域（可折叠） */}
+      {!collapsed && (
+        <div
+          className={`upload-dragger-container ${dragActive ? 'drag-active' : ''}`}
+          onDragEnter={handleDragEnter}
+          onDragLeave={handleDragLeave}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+        >
+          <Dragger {...uploadProps} className="smart-dragger">
+            <div className="upload-hint">
+              <CloudUploadOutlined className="upload-icon" />
+              <div className="upload-text">
+                <Text strong className="primary-text">点击或拖拽文件到此区域上传</Text>
+                <Text type="secondary" className="secondary-text">
+                  支持单个或批量上传，最大支持 100MB 文件
+                </Text>
+              </div>
+            </div>
+          </Dragger>
+          
+          {/* 快速操作栏 */}
+          <div className="upload-quick-actions">
+            <Space size="middle">
+              <div className="target-selection">
+                <Text type="secondary">上传到：</Text>
+                <Select
+                  placeholder="选择文件集（可选）"
+                  value={targetCollection}
+                  onChange={setTargetCollection}
+                  allowClear
+                  style={{ width: 200 }}
+                  size="small"
+                  popupRender={(menu) => (
+                    <>
+                      {menu}
+                      <div style={{ padding: 8, borderTop: '1px solid #f0f0f0' }}>
+                        <Button
+                          type="text"
+                          icon={<PlusOutlined />}
+                          onClick={() => setCreateCollectionVisible(true)}
+                          size="small"
+                          block
+                        >
+                          创建新文件集
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                >
+                  {collections.map(collection => (
+                    <Select.Option key={collection.id} value={collection.id}>
+                      <Space>
+                        <FolderAddOutlined />
+                        {collection.name}
+                        <Tag>{collection.file_count || 0}</Tag>
+                      </Space>
+                    </Select.Option>
+                  ))}
+                </Select>
+              </div>
+              
+              <Tooltip title="上传设置">
+                <Button
+                  type="text"
+                  icon={<SettingOutlined />}
+                  size="small"
+                  onClick={() => setSettingsVisible(true)}
+                />
+              </Tooltip>
+            </Space>
+          </div>
+        </div>
+      )}
       
-      {/* 上传队列 */}
-      {renderUploadList()}
+      {/* 上传队列（仅非折叠时显示） */}
+      {!collapsed && renderUploadList()}
       
       {/* 上传确认弹窗 */}
       <Modal
@@ -657,4 +687,4 @@ export const SmartUploadZone: React.FC<SmartUploadZoneProps> = ({
       />
     </div>
   );
-};
+});

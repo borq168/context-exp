@@ -51,6 +51,7 @@ interface CollectionPanelProps {
   onSync: () => void;
   selectedFiles: number[];
   onClearSelection: () => void;
+  onCollectionSelect?: (collection: FileCollection) => void;
 }
 
 type ViewMode = 'grid' | 'list' | 'table';
@@ -61,6 +62,7 @@ export const CollectionPanel: React.FC<CollectionPanelProps> = ({
   onSync,
   selectedFiles,
   onClearSelection,
+  onCollectionSelect,
 }) => {
   const [searchValue, setSearchValue] = useState('');
   const [createModalVisible, setCreateModalVisible] = useState(false);
@@ -408,6 +410,7 @@ export const CollectionPanel: React.FC<CollectionPanelProps> = ({
                       onDrop={handleFilesDropped}
                       isDragReady={isDragActive}
                       className="collection-list-item"
+                      onClick={onCollectionSelect}
                     >
                       <List.Item
                         actions={[
@@ -487,6 +490,7 @@ export const CollectionPanel: React.FC<CollectionPanelProps> = ({
                       onDrop={handleFilesDropped}
                       isDragReady={isDragActive}
                       className="collection-card-wrapper"
+                      onClick={onCollectionSelect}
                     >
                       <Card
                         className="collection-card"

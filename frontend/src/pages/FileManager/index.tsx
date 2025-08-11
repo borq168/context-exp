@@ -11,7 +11,9 @@ import {
   Drawer,
   Tooltip,
   Badge,
-  Modal
+  Modal,
+  Typography,
+  Select,
 } from 'antd';
 import type { UploadProps, UploadFile } from 'antd';
 import {
@@ -25,7 +27,7 @@ import {
   FilterOutlined
 } from '@ant-design/icons';
 import { useAppStore } from '@/stores';
-import { fileApi } from '@/services/api';
+import { fileApi, auditApi, auditConfigApi } from '@/services/api';
 import type { FileInfo, FileCollection } from '@/types';
 import { useRealTimeSync } from '@/hooks/useRealTimeSync';
 import { FileContextMenu, DraggableFile } from '@/components';
@@ -39,9 +41,11 @@ import {
   QuickFilters
 } from './components';
 import './index.less';
+import { PlayCircleOutlined } from '@ant-design/icons';
 
 const { Content, Sider } = Layout;
 const { Dragger } = Upload;
+const { Text } = Typography;
 
 type ViewMode = 'list' | 'grid';
 type PanelMode = 'collections' | 'details' | 'none';
@@ -66,18 +70,56 @@ export default function FileManager() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [panelMode, setPanelMode] = useState<PanelMode>('collections');
   const [panelVisible, setPanelVisible] = useState(true);
+  // 上传组件引用，用于全局拖拽入队
+  const uploadRef = useRef<any>(null);
+  const [globalDragOver, setGlobalDragOver] = useState(false);
+
+  // 全局拖拽覆盖层交互
+  useEffect(() => {
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      setGlobalDragOver(true);
+    };
+    const onDragLeave = () => setGlobalDragOver(false);
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      setGlobalDragOver(false);
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      const files = dt.files ? Array.from(dt.files) : [];
+      if (files.length > 0) {
+        uploadRef.current?.enqueueFiles?.(files);
+      }
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
+
   
   // 文件操作状态
   const [selectedFiles, setSelectedFiles] = useState<number[]>([]);
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<FileInfo | null>(null);
+  const [collectionFiles, setCollectionFiles] = useState<FileInfo[]>([]);
   
   // 过滤和搜索状态
   const [searchKeyword, setSearchKeyword] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('created_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [selectedCollectionId, setSelectedCollectionId] = useState<number | null>(null);
+  // 顶部快捷审计对话框
+  const [startAuditVisible, setStartAuditVisible] = useState(false);
+  const [auditConfigs, setAuditConfigs] = useState<{ id: string; name: string }[]>([]);
+  const [selectedConfigId, setSelectedConfigId] = useState<number | null>(null);
+  const [startingAudit, setStartingAudit] = useState(false);
   
   // 右键菜单状态
   const [contextMenu, setContextMenu] = useState<{
@@ -93,6 +135,26 @@ export default function FileManager() {
       { title: '文件管理工作台' },
     ]);
   }, [setPageTitle, setBreadcrumbs]);
+
+  // 获取文件集中的文件
+  useEffect(() => {
+    const fetchCollectionFiles = async () => {
+      if (selectedCollectionId) {
+        try {
+          const { fileCollectionApi } = await import('@/services/api');
+          const files = await fileCollectionApi.getCollectionFiles(selectedCollectionId);
+          setCollectionFiles(files);
+        } catch (error) {
+          console.error('获取文件集文件失败:', error);
+          message.error('获取文件集文件失败');
+        }
+      } else {
+        setCollectionFiles([]);
+      }
+    };
+
+    fetchCollectionFiles();
+  }, [selectedCollectionId]);
 
   // 处理文件选择
   const handleFileSelect = (fileId: number, selected: boolean, event?: React.MouseEvent) => {
@@ -137,8 +199,11 @@ export default function FileManager() {
     setPanelVisible(true);
   };
 
+  // 获取要显示的文件列表（优先显示文件集中的文件）
+  const displayFiles = selectedCollectionId ? collectionFiles : fileList;
+
   // 过滤文件列表
-  const filteredFiles = fileList.filter(file => {
+  const filteredFiles = displayFiles.filter(file => {
     // 关键词搜索
     if (searchKeyword && !file.original_name.toLowerCase().includes(searchKeyword.toLowerCase())) {
       return false;
@@ -200,14 +265,12 @@ export default function FileManager() {
         onProgress({ percent: progress });
       });
       
-      message.success(`${file.name} 上传成功`);
       onSuccess(response.data);
       
       // 触发数据同步
       await triggerSync({ files: true });
     } catch (error) {
       onError(error);
-      message.error(`${file.name} 上传失败`);
     }
   };
 
@@ -251,6 +314,23 @@ export default function FileManager() {
     files.forEach(file => {
       handleDeleteFile(file.id);
     });
+  };
+
+  // 处理文件集选择
+  const handleCollectionSelect = (collection: FileCollection) => {
+    console.log('选择文件集:', collection.name);
+    setSelectedCollectionId(collection.id);
+    // 清空当前选中的文件
+    setSelectedFiles([]);
+    // 重置搜索和筛选条件
+    setSearchKeyword('');
+    setFilterType('all');
+  };
+
+  // 清除文件集过滤，显示所有文件
+  const handleClearCollectionFilter = () => {
+    setSelectedCollectionId(null);
+    setCollectionFiles([]);
   };
 
   const handleContextMenuCopyPath = (files: FileInfo[]) => {
@@ -331,6 +411,7 @@ export default function FileManager() {
       {/* 智能上传区域 */}
       <Card className="upload-zone-card" styles={{ body: { padding: 0 } }}>
         <SmartUploadZone
+          ref={uploadRef}
           customUpload={customUpload}
           uploadFiles={uploadFiles}
           onUploadChange={setUploadFiles}
@@ -344,20 +425,57 @@ export default function FileManager() {
       <Card className="toolbar-card" styles={{ body: { padding: '12px 16px' } }}>
         <div className="toolbar-content">
           <div className="toolbar-left">
-            <QuickFilters
-              searchKeyword={searchKeyword}
-              onSearchChange={setSearchKeyword}
-              filterType={filterType}
-              onFilterChange={setFilterType}
-              sortBy={sortBy}
-              onSortByChange={setSortBy}
-              sortOrder={sortOrder}
-              onSortOrderChange={setSortOrder}
-            />
+            <Space size="middle">
+              {selectedCollectionId && (
+                <Space>
+                  <FolderOpenOutlined style={{ color: '#1890ff' }} />
+                  <Text strong>
+                    {collections.find(c => c.id === selectedCollectionId)?.name || '未知文件集'}
+                  </Text>
+                  <Button 
+                    type="text" 
+                    size="small"
+                    onClick={handleClearCollectionFilter}
+                  >
+                    显示所有文件
+                  </Button>
+                </Space>
+              )}
+              <QuickFilters
+                searchKeyword={searchKeyword}
+                onSearchChange={setSearchKeyword}
+                filterType={filterType}
+                onFilterChange={setFilterType}
+                sortBy={sortBy}
+                onSortByChange={setSortBy}
+                sortOrder={sortOrder}
+                onSortOrderChange={setSortOrder}
+              />
+            </Space>
           </div>
           
           <div className="toolbar-right">
             <Space>
+              <Tooltip title={selectedFiles.length === 0 ? '请选择要审计的文件' : '开始对选中文件进行审计'}>
+                <Button
+                  type="primary"
+                  icon={<PlayCircleOutlined />}
+                  disabled={selectedFiles.length === 0}
+                  size="small"
+                  onClick={async () => {
+                    try {
+                      const res = await auditConfigApi.getConfigs({ page: 1, pageSize: 100 });
+                      setAuditConfigs((res.data.items || []).map((i: any) => ({ id: i.id, name: i.name })));
+                      setSelectedConfigId(null);
+                      setStartAuditVisible(true);
+                    } catch (e) {
+                      message.error('加载审计配置失败');
+                    }
+                  }}
+                >
+                  开始审计
+                </Button>
+              </Tooltip>
               <Tooltip title="显示模式">
                 <Segmented
                   value={viewMode}
@@ -472,6 +590,7 @@ export default function FileManager() {
             onSync={() => triggerSync({ collections: true })}
             selectedFiles={selectedFiles}
             onClearSelection={() => setSelectedFiles([])}
+            onCollectionSelect={handleCollectionSelect}
           />
         )}
         
@@ -488,6 +607,23 @@ export default function FileManager() {
   return (
     <div className="file-manager">
       <Layout className="file-manager-layout">
+        {globalDragOver && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(24,144,255,0.08)',
+              border: '2px dashed #1890ff',
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            <Text style={{ color: '#1890ff' }}>释放鼠标开始上传</Text>
+          </div>
+        )}
         {/* 主内容区域 */}
         <Content className="main-content">
           {renderMainContent()}
@@ -528,6 +664,24 @@ export default function FileManager() {
           badge={{ count: collections.length, color: 'blue' }}
         />
         <FloatButton
+          icon={<PlayCircleOutlined />}
+          tooltip={selectedFiles.length === 0 ? '请选择要审计的文件' : '开始审计'}
+          onClick={async () => {
+            if (selectedFiles.length === 0) {
+              message.warning('请先选择要审计的文件');
+              return;
+            }
+            try {
+              const res = await auditConfigApi.getConfigs({ page: 1, pageSize: 100 });
+              setAuditConfigs((res.data.items || []).map((i: any) => ({ id: i.id, name: i.name })));
+              setSelectedConfigId(null);
+              setStartAuditVisible(true);
+            } catch (e) {
+              message.error('加载审计配置失败');
+            }
+          }}
+        />
+        <FloatButton
           icon={<FilterOutlined />}
           tooltip="高级筛选"
           onClick={() => {
@@ -536,6 +690,46 @@ export default function FileManager() {
           }}
         />
       </FloatButton.Group>
+
+      {/* 顶部快捷审计 - 选择配置 */}
+      <Modal
+        title={<Space><PlayCircleOutlined />选择审计配置</Space>}
+        open={startAuditVisible}
+        onCancel={() => setStartAuditVisible(false)}
+        onOk={async () => {
+          if (!selectedConfigId) {
+            message.warning('请选择审计配置');
+            return;
+          }
+          setStartingAudit(true);
+          try {
+            await auditApi.startAudit({ fileIds: selectedFiles, configId: selectedConfigId, executeNow: true });
+            message.success('审计已开始，稍后在“结果查看”页查看');
+            setStartAuditVisible(false);
+          } catch (e) {
+            message.error('启动审计失败');
+          } finally {
+            setStartingAudit(false);
+          }
+        }}
+        okText="开始审计"
+        cancelText="取消"
+        confirmLoading={startingAudit}
+        width={520}
+      >
+        <div style={{ marginBottom: 12 }}>
+          <Text type="secondary">对 {selectedFiles.length} 个已选文件执行审计：</Text>
+        </div>
+        <Select
+          placeholder="选择审计配置"
+          style={{ width: '100%' }}
+          value={selectedConfigId as any}
+          onChange={(val) => setSelectedConfigId(Number(val))}
+          options={auditConfigs.map(i => ({ label: i.name, value: Number(i.id) }))}
+          showSearch
+          filterOption={(input, option) => (option?.label as string).toLowerCase().includes(input.toLowerCase())}
+        />
+      </Modal>
     </div>
   );
 }

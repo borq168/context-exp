@@ -13,6 +13,9 @@ import {
   Popconfirm,
   Tag,
   Divider,
+  Upload,
+  Radio,
+  Alert,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -25,7 +28,7 @@ import {
 } from '@ant-design/icons';
 import { useAppStore } from '@/stores';
 import { auditConfigApi } from '@/services/api';
-import type { AuditConfig, ExtractionRule } from '@/types';
+import type { AuditConfig, ExtractionRule, GuidelineImportResponse } from '@/types';
 import './index.less';
 
 const { TextArea } = Input;
@@ -40,6 +43,12 @@ export default function AuditConfig() {
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [ruleModalVisible, setRuleModalVisible] = useState(false);
+  const [importModalVisible, setImportModalVisible] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importPreview, setImportPreview] = useState<GuidelineImportResponse | null>(null);
+  const [importDirection, setImportDirection] = useState<string | undefined>(undefined);
+  const [importCreate, setImportCreate] = useState<boolean>(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
   const [editingConfig, setEditingConfig] = useState<AuditConfig | null>(null);
   const [editingRule, setEditingRule] = useState<ExtractionRule | null>(null);
   const [currentConfigRules, setCurrentConfigRules] = useState<ExtractionRule[]>([]);
@@ -62,6 +71,41 @@ export default function AuditConfig() {
       console.error('Failed to load configs:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 处理指引导入
+  const handleOpenImport = () => {
+    setImportFile(null);
+    setImportPreview(null);
+    setImportCreate(false);
+    setImportDirection(undefined);
+    setImportModalVisible(true);
+  };
+
+  const handleDoImport = async () => {
+    if (!importFile) {
+      message.warning('请先选择Excel文件');
+      return;
+    }
+    try {
+      setImporting(true);
+      const res = await auditConfigApi.importGuideline({
+        file: importFile,
+        createRules: importCreate,
+        defaultDirection: importDirection,
+      });
+      setImportPreview(res.data);
+      if (importCreate && res.data.createdCount > 0) {
+        message.success(`已创建 ${res.data.createdCount} 条规则`);
+        loadConfigs();
+      } else {
+        message.success('解析完成');
+      }
+    } catch (e) {
+      message.error('导入失败');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -318,6 +362,9 @@ export default function AuditConfig() {
           </Button>
         }
       >
+        <Space style={{ marginBottom: 12 }}>
+          <Button onClick={handleOpenImport}>导入指引（Excel）</Button>
+        </Space>
         <Table
           columns={columns}
           dataSource={configs}
@@ -382,6 +429,105 @@ export default function AuditConfig() {
             <Switch checkedChildren="启用" unCheckedChildren="禁用" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* 指引导入模态框 */}
+      <Modal
+        title="导入审计指引（Excel）"
+        open={importModalVisible}
+        width={900}
+        okText={importPreview ? '关闭' : '开始解析'}
+        onOk={() => {
+          if (importPreview) {
+            setImportModalVisible(false);
+            setImportPreview(null);
+          } else {
+            handleDoImport();
+          }
+        }}
+        confirmLoading={importing}
+        onCancel={() => setImportModalVisible(false)}
+      >
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+          <Alert type="info" showIcon message="支持不定结构的Excel，系统将尝试解析为规则草案；若难以结构化，将返回自然语言建议。" />
+          <Upload.Dragger
+            accept=".xlsx,.xls"
+            beforeUpload={(file) => {
+              setImportFile(file as File);
+              return false; // 阻止自动上传
+            }}
+            maxCount={1}
+            multiple={false}
+            fileList={importFile ? [{ uid: '1', name: importFile.name } as any] : []}
+            onRemove={() => setImportFile(null)}
+          >
+            <p className="ant-upload-drag-icon">
+              <PlusOutlined />
+            </p>
+            <p className="ant-upload-text">点击或拖拽Excel到此处</p>
+            <p className="ant-upload-hint">仅用于本地解析，不会长期保存原始文件</p>
+          </Upload.Dragger>
+
+          <Space wrap>
+            <Radio.Group
+              value={importCreate}
+              onChange={(e) => setImportCreate(e.target.value)}
+            >
+              <Radio value={false}>仅解析，预览草案</Radio>
+              <Radio value={true}>直接创建规则</Radio>
+            </Radio.Group>
+
+            <Select
+              allowClear
+              placeholder="覆盖审计方向（可选）"
+              value={importDirection}
+              onChange={setImportDirection}
+              style={{ width: 220 }}
+              options={[
+                { value: 'financial', label: '财务审计' },
+                { value: 'compliance', label: '合规审计' },
+                { value: 'operational', label: '运营审计' },
+                { value: 'custom', label: '自定义' },
+              ]}
+            />
+          </Space>
+
+          {importPreview && (
+            <div>
+              {importPreview.draftRules && importPreview.draftRules.length > 0 ? (
+                <>
+                  <Divider>规则草案（前10条）</Divider>
+                  <Table
+                    size="small"
+                    rowKey={(r) => r.name}
+                    dataSource={importPreview.draftRules.slice(0, 10) as any}
+                    columns={[
+                      { title: '名称', dataIndex: 'name' },
+                      { title: '类型', dataIndex: 'rule_type' },
+                      { title: '优先级', dataIndex: 'priority', width: 90 },
+                      { title: '逻辑/条件', dataIndex: ['rule_definition', 'logic', 'conditions'], render: (v) => Array.isArray(v) ? v.join('；') : '' },
+                    ]}
+                    pagination={false}
+                  />
+                </>
+              ) : (
+                <>
+                  <Divider>自然语言建议</Divider>
+                  <pre style={{ whiteSpace: 'pre-wrap' }}>{importPreview.naturalSummary || '（无）'}</pre>
+                </>
+              )}
+
+              <Divider>Excel预览</Divider>
+              <Table
+                size="small"
+                dataSource={(importPreview.previewRows || []).map((r, i) => ({ key: i, ...Object.fromEntries((importPreview!.previewHeaders || []).map((h, idx) => [h || `列${idx+1}`, r[idx]])) }))}
+                columns={(importPreview.previewHeaders || []).map((h, idx) => ({ title: h || `列${idx+1}`, dataIndex: h || `列${idx+1}`, ellipsis: true }))}
+                pagination={false}
+                scroll={{ x: true }}
+              />
+            </div>
+          )}
+        </Space>
       </Modal>
 
       {/* 规则管理模态框 */}

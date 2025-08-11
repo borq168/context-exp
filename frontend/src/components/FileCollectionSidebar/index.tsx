@@ -36,6 +36,7 @@ interface FileCollectionSidebarProps {
   collections?: FileCollection[];
   loading?: boolean;
   onRefresh?: () => void;
+  onCollectionSelect?: (collection: FileCollection) => void;
 }
 
 export const FileCollectionSidebar: React.FC<FileCollectionSidebarProps> = ({
@@ -46,6 +47,7 @@ export const FileCollectionSidebar: React.FC<FileCollectionSidebarProps> = ({
   collections = [],
   loading = false,
   onRefresh,
+  onCollectionSelect,
 }) => {
   const [filteredCollections, setFilteredCollections] = useState<FileCollection[]>([]);
   const [createModalVisible, setCreateModalVisible] = useState(false);
@@ -112,10 +114,18 @@ export const FileCollectionSidebar: React.FC<FileCollectionSidebarProps> = ({
     form.resetFields();
   };
 
-  // 显示文件集详情
+  // 处理文件集点击
   const handleCollectionClick = (collection: FileCollection) => {
-    setSelectedCollection(collection);
-    setDetailVisible(true);
+    // 如果有文件集选择回调，优先调用它（用于过滤文件列表）
+    if (onCollectionSelect) {
+      onCollectionSelect(collection);
+      // 同时关闭侧边栏
+      onClose();
+    } else {
+      // 否则显示文件集详情
+      setSelectedCollection(collection);
+      setDetailVisible(true);
+    }
   };
 
   // 关闭文件集详情
@@ -204,8 +214,6 @@ export const FileCollectionSidebar: React.FC<FileCollectionSidebarProps> = ({
                   isActive={activeCollectionId === collection.id}
                   className="sidebar-collection-item"
                   onClick={handleCollectionClick}
-                  expandable={true}
-                  maxPreviewFiles={3}
                 />
               ))}
             </div>

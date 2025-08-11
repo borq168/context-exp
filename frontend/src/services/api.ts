@@ -18,6 +18,7 @@ import type {
   SystemSettings,
   PaginationParams,
   PaginationResponse,
+  GuidelineImportResponse,
 } from '@/types';
 
 // 认证相关API
@@ -155,12 +156,40 @@ export const auditConfigApi = {
     
   activateConfig: (id: string) => 
     httpClient.post(`/audit/configs/${id}/activate`),
+
+  // 指引导入（Excel）
+  importGuideline: (options: { file: File; createRules?: boolean; defaultDirection?: string; workspace_id?: number }) => {
+    const form = new FormData();
+    form.append('file', options.file);
+    if (options.createRules !== undefined) form.append('createRules', String(options.createRules));
+    if (options.defaultDirection) form.append('defaultDirection', options.defaultDirection);
+    if (options.workspace_id !== undefined) form.append('workspace_id', String(options.workspace_id));
+    return httpClient.upload<GuidelineImportResponse>('/audit/rules/import-guideline', form);
+  },
 };
 
 // 审计执行相关API
 export const auditApi = {
-  startAudit: (data: { fileIds: string[]; configId: string }) => 
+  startAudit: (data: { fileIds: number[]; configId: number; executeNow?: boolean }) => 
     httpClient.post<{ taskId: string }>('/audit/start', data),
+
+  executeTask: (taskId: number) =>
+    httpClient.post<{ taskId: string; scheduled: boolean }>(`/audit/tasks/${taskId}/execute`),
+
+  executeBatch: (data: { taskIds: number[]; maxConcurrent?: number }) =>
+    httpClient.post<{ scheduled: boolean; count: number; taskIds: string[] }>(`/audit/tasks/execute-batch`, data),
+
+  retryTask: (taskId: number, executeNow: boolean = true) =>
+    httpClient.post<{ taskId: string; scheduled: boolean }>(`/audit/tasks/${taskId}/retry`, undefined, { params: { executeNow } }),
+
+  getTaskStatus: (taskId: number) =>
+    httpClient.get<{ id: string; status: string; progress: number; errorMessage?: string; startedAt?: string; completedAt?: string }>(`/audit/tasks/${taskId}/status`),
+
+  cancelTask: (taskId: number) =>
+    httpClient.post<{ taskId: string; cancelled: boolean }>(`/audit/tasks/${taskId}/cancel`),
+
+  deleteTask: (taskId: number) =>
+    httpClient.delete<{ taskId: string; deleted: boolean }>(`/audit/tasks/${taskId}`),
     
   getResults: (params?: PaginationParams & { status?: string; configId?: string }) => {
     if (!params) {

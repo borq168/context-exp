@@ -68,50 +68,58 @@
             flex-direction: column;
           }
         }
+
+        // 让上传区域更紧凑，减少纵向占用
+        .upload-zone-card {
+          .ant-card-body { padding: 0 0 8px 0; }
+        }
       }
     }
     
-    .side-panel-container {
-      padding: 16px;
-      padding-left: 8px;
-      background: transparent !important;
-      
-      .ant-layout-sider-children {
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-        border: 1px solid #e8e8e8;
-        overflow: hidden;
-      }
-      
-      .side-panel {
-        height: 100%;
-        display: flex;
-        flex-direction: column;
+      .side-panel-container {
+        padding: 16px;
+        padding-left: 8px;
+        background: transparent !important;
         
-        .panel-header {
-          padding: 16px;
-          border-bottom: 1px solid #f0f0f0;
-          
-          .ant-segmented {
-            background: rgba(0, 0, 0, 0.04);
-            border-radius: 8px;
-            
-            .ant-segmented-item {
-              border-radius: 6px;
-              font-weight: 500;
-            }
-          }
+        width: 320px;
+        min-width: 320px;
+        
+        .ant-layout-sider-children {
+          background: #fff;
+          border-radius: 12px;
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+          border: 1px solid #e8e8e8;
+          overflow: hidden;
         }
         
-        .panel-content {
-          flex: 1;
-          overflow: hidden;
+        .side-panel {
+          height: 100%;
           display: flex;
           flex-direction: column;
+          
+          .panel-header {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            
+            .ant-segmented {
+              background: rgba(0, 0, 0, 0.04);
+              border-radius: 8px;
+              
+              .ant-segmented-item {
+                border-radius: 6px;
+                font-weight: 500;
+              }
+            }
+          }
+          
+          .panel-content {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+          }
         }
       }
-    }
   }
 }
 

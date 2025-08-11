@@ -19,6 +19,7 @@ from app.schemas.file_collection import (
     BatchAddFilesRequest,
     BatchRemoveFilesRequest
 )
+from app.schemas.file import FileResponse
 
 router = APIRouter()
 
@@ -98,7 +99,7 @@ async def get_file_collections(
         files = files_query.all()
         
         collection.file_count = file_count
-        collection.files = files
+        collection.files = [FileResponse.from_orm(f) for f in files]
         result.append(collection)
     
     return result
@@ -126,7 +127,7 @@ async def get_file_collection(
     
     # 设置文件计数
     collection.file_count = len(collection.items)
-    collection.files = [item.file for item in collection.items if item.file]
+    collection.files = [FileResponse.from_orm(item.file) for item in collection.items if item.file]
     
     return collection
 
@@ -309,7 +310,7 @@ async def remove_files_from_collection(
     }
 
 
-@router.get("/{collection_id}/files", response_model=List, summary="获取文件集中的文件")
+@router.get("/{collection_id}/files", response_model=List[FileResponse], summary="获取文件集中的文件")
 async def get_collection_files(
     collection_id: int,
     skip: int = 0,
@@ -338,4 +339,4 @@ async def get_collection_files(
         FileCollectionItem.collection_id == collection_id
     ).offset(skip).limit(limit).all()
     
-    return files
+    return [FileResponse.from_orm(f) for f in files]

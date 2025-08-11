@@ -44,114 +44,44 @@
 
   .droppable-content {
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 12px;
     transition: opacity 0.2s ease;
     
-    .collection-header {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      
-      .collection-icon {
-        flex-shrink: 0;
-        margin-top: 2px;
-      }
-      
-      .collection-info {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        min-width: 0;
-        
-        .collection-name {
-          font-size: 14px;
-          line-height: 1.4;
-          word-break: break-all;
-        }
-        
-        .collection-count {
-          font-size: 12px;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        
-        .collection-desc {
-          font-size: 12px;
-          line-height: 1.3;
-          max-height: 2.6em;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-        }
-      }
-      
-      .expand-button {
-        flex-shrink: 0;
-        width: 20px;
-        height: 20px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 4px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        
-        &:hover {
-          background-color: rgba(0, 0, 0, 0.04);
-        }
-        
-        &:active {
-          background-color: rgba(0, 0, 0, 0.08);
-        }
-      }
+    .collection-icon {
+      flex-shrink: 0;
+      margin-top: 2px;
     }
     
-    .files-preview {
-      margin-top: 8px;
-      padding: 8px 0;
-      border-top: 1px solid #f0f0f0;
+    .collection-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
       
-      .preview-file-list {
-        .preview-file-item {
-          padding: 4px 0;
-          border: none;
-          
-          .file-item-content {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            width: 100%;
-            
-            .file-info {
-              flex: 1;
-              min-width: 0;
-            }
-            
-            .file-actions {
-              flex-shrink: 0;
-              opacity: 0;
-              transition: opacity 0.2s ease;
-            }
-          }
-          
-          &:hover .file-actions {
-            opacity: 1;
-          }
-        }
+      .collection-name {
+        font-size: 14px;
+        line-height: 1.4;
+        word-break: break-all;
       }
       
-      .more-files-hint {
+      .collection-count {
+        font-size: 12px;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding: 8px 0 4px;
-        border-top: 1px solid #fafafa;
-        margin-top: 8px;
+        gap: 8px;
+      }
+      
+      .collection-desc {
+        font-size: 12px;
+        line-height: 1.3;
+        max-height: 2.6em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
       }
     }
   }

@@ -120,7 +120,7 @@ export interface AuditResult {
   fileName: string;
   configName: string;
   extractedData: Record<string, any>;
-  status: 'processing' | 'completed' | 'error';
+  status: 'processing' | 'completed' | 'error' | 'failed' | 'cancelled' | 'running' | 'pending';
   createdAt: string;
   completedAt?: string;
   errorMessage?: string;
@@ -138,6 +138,22 @@ export interface AuditReport {
     extractedFields: number;
   };
   createdAt: string;
+}
+
+// 指引导入响应
+export interface GuidelineImportResponse {
+  previewHeaders: string[];
+  previewRows: string[][];
+  draftRules?: Array<{
+    name: string;
+    description?: string;
+    rule_type: string;
+    rule_definition: Record<string, any>;
+    priority?: number;
+  }>;
+  naturalSummary?: string;
+  createdCount: number;
+  createdRuleIds: number[];
 }
 
 // 用户和认证相关类型

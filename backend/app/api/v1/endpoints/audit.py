@@ -1,14 +1,14 @@
 """
 审计分析相关API端点
 """
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, UploadFile, File, Form
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from loguru import logger
 
-from app.core.database import get_db
+from app.core.database import get_db, SessionLocal
 from app.api.v1.endpoints.auth import get_current_active_user
 from app.models.user import User
 from app.models.audit import AuditRule, AuditTask, AuditResult, AuditRuleType, TaskStatus
@@ -17,6 +17,12 @@ from app.schemas.audit import (
     AuditTaskCreate, AuditTaskResponse, AuditResultResponse
 )
 from app.services.audit import AuditRuleService
+from app.services.audit.task_service import AuditTaskService
+from app.agents.modern_collaboration_manager import ModernCollaborationManager  # type: ignore
+from app.services.context.session_manager import SessionManager  # type: ignore
+import os
+import uuid
+
 
 router = APIRouter()
 
@@ -445,11 +451,37 @@ async def instant_analyze(
 class StartAuditRequest(BaseModel):
     fileIds: List[int]
     configId: int
+    executeNow: Optional[bool] = True
+
+
+class ExecuteBatchRequest(BaseModel):
+    taskIds: List[int]
+    maxConcurrent: Optional[int] = 3
+
+
+async def _execute_task_background(task_id: int, creator_id: int):
+    """为后台执行创建独立会话，避免请求结束导致会话关闭。"""
+    db = SessionLocal()
+    try:
+        service = AuditTaskService(db)
+        await service.execute_task(task_id, creator_id)
+    finally:
+        db.close()
+
+
+async def _execute_batch_background(task_ids: List[int], creator_id: int, max_concurrent: int = 3):
+    db = SessionLocal()
+    try:
+        service = AuditTaskService(db)
+        await service.execute_batch_tasks(task_ids, creator_id, max_concurrent)
+    finally:
+        db.close()
 
 
 @router.post("/start", summary="开始审计（兼容前端）")
 async def start_audit(
     payload: StartAuditRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
@@ -474,8 +506,141 @@ async def start_audit(
     db.add(task)
     db.commit()
     db.refresh(task)
+
+    # 可选：创建后立即执行
+    if payload.executeNow:
+        # 放入后台执行，避免阻塞响应
+        background_tasks.add_task(_execute_task_background, task.id, current_user.id)
+
     logger.info(f"用户 {current_user.username} 通过兼容接口创建审计任务: {task.id}")
     return api_response({"taskId": str(task.id)})
+
+
+@router.post("/tasks/{task_id}/execute", summary="执行审计任务（显式触发）")
+async def execute_audit_task(
+    task_id: int,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    task = db.query(AuditTask).filter(
+        AuditTask.id == task_id,
+        AuditTask.creator_id == current_user.id,
+    ).first()
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="审计任务不存在")
+
+    if task.status not in [TaskStatus.PENDING, TaskStatus.FAILED]:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="仅支持对待处理或失败任务触发执行")
+
+    # 对失败任务先重置为待处理
+    if task.status == TaskStatus.FAILED:
+        service = AuditTaskService(db)
+        service.retry_failed_task(task.id, current_user.id)
+
+    background_tasks.add_task(_execute_task_background, task.id, current_user.id)
+
+    return api_response({"taskId": str(task.id), "scheduled": True})
+
+
+@router.post("/tasks/execute-batch", summary="批量执行审计任务（显式触发）")
+async def execute_audit_tasks_batch(
+    payload: ExecuteBatchRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    # 过滤出当前用户可执行且状态为 pending/failed 的任务
+    valid_tasks = db.query(AuditTask).filter(
+        AuditTask.id.in_(payload.taskIds),
+        AuditTask.creator_id == current_user.id,
+        AuditTask.status.in_([TaskStatus.PENDING, TaskStatus.FAILED]),
+    ).all()
+
+    if not valid_tasks:
+        return api_response({"scheduled": False, "count": 0, "taskIds": []}, message="无可执行任务")
+
+    # 将失败任务重置
+    service = AuditTaskService(db)
+    for t in valid_tasks:
+        if t.status == TaskStatus.FAILED:
+            service.retry_failed_task(t.id, current_user.id)
+
+    task_ids = [t.id for t in valid_tasks]
+    background_tasks.add_task(_execute_batch_background, task_ids, current_user.id, payload.maxConcurrent or 3)
+
+    return api_response({"scheduled": True, "count": len(task_ids), "taskIds": [str(i) for i in task_ids]})
+
+
+@router.post("/tasks/{task_id}/retry", summary="重试失败的审计任务")
+async def retry_audit_task(
+    task_id: int,
+    executeNow: Optional[bool] = True,
+    background_tasks: BackgroundTasks = None,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    service = AuditTaskService(db)
+    ok = service.retry_failed_task(task_id, current_user.id)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="只能重试失败的任务或任务不存在")
+
+    if executeNow and background_tasks is not None:
+        background_tasks.add_task(_execute_task_background, task_id, current_user.id)
+
+    return api_response({"taskId": str(task_id), "scheduled": bool(executeNow)})
+
+
+@router.get("/tasks/{task_id}/status", summary="查询审计任务状态")
+async def get_audit_task_status(
+    task_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    task = db.query(AuditTask).filter(
+        AuditTask.id == task_id,
+        AuditTask.creator_id == current_user.id,
+    ).first()
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="审计任务不存在")
+
+    return api_response({
+        "id": str(task.id),
+        "status": task.status.value,
+        "progress": task.progress,
+        "errorMessage": task.error_message,
+        "startedAt": task.started_at.isoformat() if task.started_at else None,
+        "completedAt": task.completed_at.isoformat() if task.completed_at else None,
+    })
+
+
+@router.post("/tasks/{task_id}/cancel", summary="取消审计任务")
+async def cancel_audit_task(
+    task_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    service = AuditTaskService(db)
+    ok = service.cancel_task(task_id, current_user.id)
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="任务不存在或状态不允许取消")
+    return api_response({"taskId": str(task_id), "cancelled": True})
+
+
+@router.delete("/tasks/{task_id}", summary="删除审计任务")
+async def delete_audit_task_endpoint(
+    task_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    service = AuditTaskService(db)
+    try:
+        ok = service.delete_task(task_id, current_user.id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    if not ok:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="任务不存在")
+    return api_response({"taskId": str(task_id), "deleted": True})
 
 
 @router.get("/results", summary="获取审计结果（兼容前端）")
@@ -550,6 +715,214 @@ async def get_result_detail_compat(
         "errorMessage": None,
     }
     return api_response(item)
+
+
+# ----------------------------
+# 指引规则 Excel 导入（不定结构，Agent 辅助解析）
+# ----------------------------
+
+class GuidelineImportResponse(BaseModel):
+    previewHeaders: List[str] = []
+    previewRows: List[List[str]] = []
+    draftRules: Optional[List[Dict[str, Any]]] = None
+    naturalSummary: Optional[str] = None
+    createdCount: int = 0
+    createdRuleIds: List[int] = []
+
+
+def _ensure_dir(path: str):
+    os.makedirs(path, exist_ok=True)
+
+
+def _try_read_excel_preview(filepath: str, max_rows: int = 20, max_cols: int = 15) -> Tuple[List[str], List[List[str]]]:
+    """尽力读取Excel首个工作表的表头与若干行，用于Agent提示。无依赖则返回空。"""
+    headers: List[str] = []
+    rows: List[List[str]] = []
+    try:
+        try:
+            import openpyxl  # type: ignore
+        except Exception:
+            return headers, rows
+
+        wb = openpyxl.load_workbook(filepath, data_only=True, read_only=True)
+        ws = wb.worksheets[0]
+
+        row_iter = ws.iter_rows(min_row=1, max_row=max_rows, values_only=True)
+        first = next(row_iter, None)
+        if first is None:
+            return headers, rows
+        headers = [str(c).strip() if c is not None else "" for c in (list(first)[:max_cols])]
+        for r in row_iter:
+            if r is None:
+                continue
+            rows.append([str(c).strip() if c is not None else "" for c in (list(r)[:max_cols])])
+        return headers, rows
+    except Exception as e:
+        logger.warning(f"读取Excel预览失败: {e}")
+        return headers, rows
+
+
+def _heuristic_rules_from_preview(headers: List[str], rows: List[List[str]]) -> Optional[List[Dict[str, Any]]]:
+    """基于常见列名的启发式解析生成规则草案。匹配失败则返回None。"""
+    if not headers:
+        return None
+    # 常见中文/英文列名映射
+    name_keys = {"规则名称", "名称", "name", "rule", "规则"}
+    desc_keys = {"描述", "说明", "description"}
+    type_keys = {"类型", "方向", "类别", "type", "rule_type"}
+    logic_keys = {"条件", "检查项", "规则定义", "逻辑", "logic", "definition"}
+    priority_keys = {"优先级", "priority"}
+
+    def find_idx(keys: set) -> Optional[int]:
+        for i, h in enumerate(headers):
+            if (h or "").strip().lower() in {k.lower() for k in keys}:
+                return i
+        # 模糊包含
+        for i, h in enumerate(headers):
+            t = (h or "").lower()
+            if any(k.lower() in t for k in keys):
+                return i
+        return None
+
+    idx_name = find_idx(name_keys)
+    idx_desc = find_idx(desc_keys)
+    idx_type = find_idx(type_keys)
+    idx_logic = find_idx(logic_keys)
+    idx_prio = find_idx(priority_keys)
+
+    if idx_name is None and idx_logic is None:
+        return None
+
+    drafts: List[Dict[str, Any]] = []
+    for r in rows[:100]:
+        rule_name = (r[idx_name] if idx_name is not None and idx_name < len(r) else "").strip()
+        logic_val = (r[idx_logic] if idx_logic is not None and idx_logic < len(r) else "").strip()
+        if not rule_name and not logic_val:
+            continue
+        desc_val = (r[idx_desc] if idx_desc is not None and idx_desc < len(r) else "").strip()
+        type_val = (r[idx_type] if idx_type is not None and idx_type < len(r) else "").strip().lower()
+        prio_val = (r[idx_prio] if idx_prio is not None and idx_prio < len(r) else "").strip()
+        try:
+            prio = int(prio_val) if prio_val else 1
+        except Exception:
+            prio = 1
+
+        # 映射类型
+        if any(k in type_val for k in ["财务", "financial", "finance"]):
+            rt = AuditRuleType.FINANCIAL
+        elif any(k in type_val for k in ["合规", "compliance"]):
+            rt = AuditRuleType.COMPLIANCE
+        elif any(k in type_val for k in ["运营", "operational"]):
+            rt = AuditRuleType.OPERATIONAL
+        else:
+            rt = AuditRuleType.CUSTOM
+
+        rule_def = {"logic": {"conditions": [logic_val] if logic_val else [], "actions": [], "parameters": {}}}
+        drafts.append({
+            "name": rule_name or f"导入规则{len(drafts)+1}",
+            "description": desc_val,
+            "rule_type": rt.value,
+            "rule_definition": rule_def,
+            "priority": prio
+        })
+
+    return drafts if drafts else None
+
+
+@router.post("/rules/import-guideline", summary="导入Excel指引表并生成规则草案")
+async def import_guideline_excel(
+    file: UploadFile = File(...),
+    createRules: bool = Form(False),
+    defaultDirection: Optional[str] = Form(None),
+    workspace_id: Optional[int] = Form(None),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    # 1) 保存上传文件
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="文件名缺失")
+    suffix = os.path.splitext(file.filename)[1]
+    save_dir = os.path.join("uploads", "guidelines")
+    _ensure_dir(save_dir)
+    save_path = os.path.join(save_dir, f"{uuid.uuid4().hex}{suffix}")
+    content = await file.read()
+    with open(save_path, "wb") as f:
+        f.write(content)
+
+    # 2) 读取预览
+    headers, rows = _try_read_excel_preview(save_path)
+
+    # 3) 尝试启发式生成规则草案
+    drafts = _heuristic_rules_from_preview(headers, rows) or []
+
+    # 4) 若启发式失败，调用Agent生成自然语言总结/建议
+    natural_summary: Optional[str] = None
+    if not drafts:
+        try:
+            session_manager = SessionManager(db)
+            collab = ModernCollaborationManager(session_manager)
+            # 用planner生成总结与字段映射建议
+            task_desc = "请阅读上传的审计指引Excel预览，推断潜在的列含义与规则结构，给出可落地的规则设计建议。"
+            preview_text = {
+                "file_name": file.filename,
+                "headers": headers,
+                "sample_rows": rows[:10],
+            }
+            agent_res = await collab.execute_single_agent_task(
+                agent_role="planner",
+                task_description=task_desc,
+                task_parameters={"preview": preview_text},
+                session_id=f"import_guideline_{uuid.uuid4().hex}",
+                user_id=current_user.id,
+            )
+            if agent_res.get("success"):
+                msgs = agent_res.get("result", {}).get("messages", [])
+                if msgs:
+                    natural_summary = "\n".join(str(m) for m in msgs[-3:])[:4000]
+        except Exception as e:
+            logger.warning(f"Agent 生成自然语言总结失败: {e}")
+
+    created_ids: List[int] = []
+    created_count = 0
+
+    # 5) 可选：创建规则记录
+    if createRules and drafts:
+        service = AuditRuleService(db)
+        for d in drafts:
+            try:
+                # 方向覆盖
+                rt = map_direction_to_rule_type(defaultDirection) if defaultDirection else AuditRuleType(d["rule_type"]) if isinstance(d["rule_type"], AuditRuleType) else map_direction_to_rule_type(d.get("rule_type"))
+            except Exception:
+                rt = AuditRuleType.CUSTOM
+            try:
+                rule = service.create_rule(
+                    name=d.get("name") or f"导入规则{created_count+1}",
+                    description=d.get("description") or "",
+                    rule_type=rt,
+                    rule_definition=d.get("rule_definition") or {"logic": {"conditions": [], "actions": [], "parameters": {}}},
+                    creator=current_user,
+                    workspace=None,
+                    extraction_rules=d.get("extraction_rules") or {},
+                    validation_rules=d.get("validation_rules") or {},
+                    priority=int(d.get("priority") or 1),
+                )
+                if workspace_id and rule:
+                    rule.workspace_id = workspace_id
+                    db.commit()
+                created_ids.append(rule.id)
+                created_count += 1
+            except Exception as e:
+                logger.warning(f"创建规则失败: {e}")
+
+    resp = GuidelineImportResponse(
+        previewHeaders=headers,
+        previewRows=rows[:20],
+        draftRules=drafts or None,
+        naturalSummary=natural_summary,
+        createdCount=created_count,
+        createdRuleIds=created_ids,
+    )
+    return api_response(resp.dict(), message="导入分析完成")
 
 
 class CreateReportRequest(BaseModel):

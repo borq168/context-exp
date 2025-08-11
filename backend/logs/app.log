@@ -1,6 +1,0 @@
-2025-08-08 10:14:27 | INFO     | app.main:startup_event:96 - 正在启动智能审计分析系统...
-2025-08-08 10:14:27 | INFO     | app.main:startup_event:100 - 数据库初始化完成
-2025-08-08 10:14:27 | INFO     | app.main:startup_event:104 - 超级用户创建完成
-2025-08-08 10:14:27 | INFO     | app.main:startup_event:106 - 系统启动完成
-2025-08-08 10:23:23 | INFO     | app.api.v1.endpoints.auth:login:96 - 用户 admin 登录成功
-2025-08-08 10:23:24 | INFO     | app.api.v1.endpoints.stats:get_dashboard_stats:92 - 用户 admin 获取仪表板统计数据
